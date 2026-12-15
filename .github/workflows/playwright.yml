@@ -8,6 +8,11 @@ on:
   # Run manually from the Actions tab, optionally filtering tests
   workflow_dispatch:
     inputs:
+      environment:
+        description: 'GitHub environment to test (its secrets and variables are used)'
+        type: choice
+        options: [demo, uat, qa]
+        default: demo
       grep:
         description: 'Only run tests whose title matches (e.g. @smoke or TC_LOGIN_001). Empty = all.'
         required: false
@@ -15,18 +20,21 @@ on:
 
 # Cancel an older run of the same branch/PR when a new commit arrives
 concurrency:
-  group: playwright-${{ github.ref }}
+  group: playwright-${{ github.ref }}-${{ github.event.inputs.environment || 'demo' }}
   cancel-in-progress: true
 
 jobs:
   test:
-    name: Login suite (chromium)
+    name: Login suite (chromium, ${{ github.event.inputs.environment || 'demo' }})
     timeout-minutes: 30
     runs-on: ubuntu-latest
+    # Selects the GitHub environment whose secrets/variables this job can read.
+    # Push and pull_request runs use "demo"; manual runs use the chosen input.
+    environment: ${{ github.event.inputs.environment || 'demo' }}
     env:
-      # Environment under test: repo variable BASE_URL, falling back to the demo server
+      # Server under test: the environment's BASE_URL variable, falling back to the demo server
       BASE_URL: ${{ vars.BASE_URL || 'https://health-demo.digit.org' }}
-      # Valid-login tests skip themselves when these secrets are not set
+      # Environment secrets; valid-login tests skip themselves when these are not set
       LOGIN_USERNAME: ${{ secrets.LOGIN_USERNAME }}
       LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
     steps:
